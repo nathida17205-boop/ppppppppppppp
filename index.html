@@ -1,0 +1,2400 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Computer Word Puzzle: ปริศนาคำศัพท์คอมพิวเตอร์</title>
+
+  <!-- โหลดเฉพาะฟอนต์ภาษาไทยจาก Google Fonts: Mitr (หัวข้อ/การ์ด) และ Sarabun (ข้อความทั่วไป) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =========================================================================
+       1. CSS Variables: กำหนดสีทั้งหมดเป็นตัวแปรเพื่อให้เปลี่ยนธีมได้ง่าย
+    ========================================================================= */
+    :root {
+      /* ธีมม่วงกาแล็กซี่ */
+      --bg-start: #1b0f3d;
+      --bg-end: #4a2a8f;
+      --surface-glass: rgba(27, 15, 61, 0.72);
+      --surface-card: rgba(45, 24, 96, 0.78);
+      --surface-border: rgba(186, 164, 255, 0.28);
+
+      /* สีการ์ดตัวอักษรปกติ (มิ้นต์ขาว) */
+      --tile-bg: #e9fff3;
+      --tile-text: #2a1560;
+      --tile-shadow: #9fd8be;
+      --tile-border: #ffffff;
+
+      /* สีการ์ดพิเศษ (ตัวอักษรแรก) และปุ่มหลัก (เหลืองเลมอน) */
+      --accent-yellow: #ffd84d;
+      --accent-yellow-text: #2a1560;
+      --accent-yellow-shadow: #c99a00;
+      --accent-yellow-border: #fff3b8;
+
+      /* สีการ์ดที่เลือกแล้ว และช่องคำตอบที่เติมแล้ว (ฟ้าเรืองแสง) */
+      --selected-cyan: #6ee7ff;
+      --selected-cyan-text: #1b0f3d;
+      --selected-cyan-shadow: #1da8c7;
+      --selected-cyan-glow: rgba(110, 231, 255, 0.45);
+
+      /* สีสถานะคำตอบ */
+      --state-correct: #3ddc84;
+      --state-correct-shadow: #1f9d57;
+      --state-wrong: #ff6b8a;
+      --state-wrong-shadow: #c43656;
+
+      /* สีข้อความและปุ่มรอง */
+      --text-main: #ffffff;
+      --text-muted: #d8ccff;
+      --btn-secondary-bg: #3b2478;
+      --btn-secondary-shadow: #1f1047;
+      --btn-secondary-border: rgba(216, 204, 255, 0.35);
+
+      /* ขนาดการ์ดและช่องคำตอบแบบยืดหยุ่นด้วย clamp() และหน่วย vmin */
+      --tile-size: clamp(46px, 13vmin, 72px);
+      --tile-font: clamp(1.25rem, 4.4vmin, 2rem);
+      --slot-size: clamp(40px, 11vmin, 62px);
+      --slot-font: clamp(1.15rem, 3.8vmin, 1.8rem);
+
+      /* ฟอนต์ */
+      --font-display: 'Mitr', sans-serif;
+      --font-body: 'Sarabun', sans-serif;
+    }
+
+    /* =========================================================================
+       2. รีเซ็ตพื้นฐาน Safe-Area และ Accessibility
+    ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      font-family: var(--font-body);
+      color: var(--text-main);
+      background: linear-gradient(155deg, var(--bg-start) 0%, #2f1966 48%, var(--bg-end) 100%);
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+
+    /* ลวดลายดวงดาวกาแล็กซี่เบื้องหลัง */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        radial-gradient(2px 2px at 14% 18%, rgba(255, 255, 255, 0.65), transparent),
+        radial-gradient(2px 2px at 82% 24%, rgba(110, 231, 255, 0.6), transparent),
+        radial-gradient(2.5px 2.5px at 32% 76%, rgba(255, 216, 77, 0.55), transparent),
+        radial-gradient(1.5px 1.5px at 70% 82%, rgba(255, 255, 255, 0.5), transparent),
+        radial-gradient(2px 2px at 52% 42%, rgba(233, 255, 243, 0.45), transparent),
+        radial-gradient(1.5px 1.5px at 90% 62%, rgba(255, 216, 77, 0.45), transparent);
+    }
+
+    button, input, textarea {
+      font-family: inherit;
+      touch-action: manipulation;
+    }
+
+    /* Focus ที่มองเห็นชัดเจนสำหรับคีย์บอร์ดและ Accessibility */
+    :focus-visible {
+      outline: 3px solid var(--accent-yellow);
+      outline-offset: 3px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* คอนเทนเนอร์หลัก รองรับ Safe Area ของมือถือ */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      min-height: 100dvh;
+      width: 100%;
+      padding:
+        max(12px, env(safe-area-inset-top))
+        max(12px, env(safe-area-inset-right))
+        max(16px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .panel {
+      width: 100%;
+      background: var(--surface-glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 2px solid var(--surface-border);
+      border-radius: 24px;
+      box-shadow: 0 18px 42px rgba(10, 4, 28, 0.5);
+    }
+
+    /* =========================================================================
+       3. ปุ่มสไตล์เกมกดได้ มีเงาด้านล่าง
+    ========================================================================= */
+    .btn {
+      font-family: var(--font-display);
+      font-weight: 500;
+      border-radius: 16px;
+      border: 2px solid transparent;
+      padding: 11px 16px;
+      font-size: 1rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      user-select: none;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(3px);
+    }
+
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      filter: grayscale(0.35);
+    }
+
+    .btn-primary {
+      background: var(--accent-yellow);
+      color: var(--accent-yellow-text);
+      border-color: var(--accent-yellow-border);
+      box-shadow: 0 5px 0 var(--accent-yellow-shadow), 0 8px 18px rgba(255, 216, 77, 0.25);
+    }
+    .btn-primary:active:not(:disabled) {
+      box-shadow: 0 2px 0 var(--accent-yellow-shadow);
+    }
+
+    .btn-secondary {
+      background: var(--btn-secondary-bg);
+      color: var(--text-main);
+      border-color: var(--btn-secondary-border);
+      box-shadow: 0 5px 0 var(--btn-secondary-shadow);
+    }
+    .btn-secondary:active:not(:disabled) {
+      box-shadow: 0 2px 0 var(--btn-secondary-shadow);
+    }
+
+    .btn-cyan {
+      background: var(--selected-cyan);
+      color: var(--selected-cyan-text);
+      border-color: #c8f6ff;
+      box-shadow: 0 5px 0 var(--selected-cyan-shadow), 0 0 14px var(--selected-cyan-glow);
+    }
+    .btn-cyan:active:not(:disabled) {
+      box-shadow: 0 2px 0 var(--selected-cyan-shadow);
+    }
+
+    .btn-icon {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 8px 12px;
+      font-size: 1.05rem;
+    }
+
+    /* =========================================================================
+       4. หน้าแรก (Home Screen) + ชื่อผู้เล่น + แผนที่ด่าน 18 ด่าน
+    ========================================================================= */
+    .home-screen {
+      max-width: 900px;
+      padding: clamp(18px, 3.5vw, 30px);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .home-header {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .galaxy-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(110, 231, 255, 0.16);
+      border: 1.5px solid rgba(110, 231, 255, 0.5);
+      color: var(--selected-cyan);
+      font-family: var(--font-display);
+      font-size: 0.85rem;
+    }
+
+    .game-title {
+      margin: 4px 0 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.6rem, 4.5vw, 2.35rem);
+      line-height: 1.15;
+      color: var(--text-main);
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .game-subtitle {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1rem, 2.8vw, 1.25rem);
+      color: var(--accent-yellow);
+    }
+
+    /* ส่วนกรอกชื่อผู้เล่น */
+    .player-card {
+      background: var(--surface-card);
+      border: 1.5px solid var(--surface-border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .player-form-row {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .input-group {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .input-label {
+      font-family: var(--font-display);
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 2px solid var(--surface-border);
+      background: rgba(18, 9, 44, 0.82);
+      color: var(--text-main);
+      font-size: 1rem;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .text-input::placeholder {
+      color: rgba(216, 204, 255, 0.52);
+    }
+
+    .text-input:focus {
+      border-color: var(--selected-cyan);
+      box-shadow: 0 0 0 3px rgba(110, 231, 255, 0.22);
+      outline: none;
+    }
+
+    .input-error {
+      color: var(--state-wrong);
+      font-size: 0.88rem;
+      font-weight: 600;
+      min-height: 1.2em;
+    }
+
+    .home-stats-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 4px;
+      border-top: 1px solid rgba(186, 164, 255, 0.18);
+      font-family: var(--font-display);
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    .stat-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .stat-pill {
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(27, 15, 61, 0.85);
+      border: 1px solid var(--surface-border);
+      color: var(--text-main);
+    }
+
+    .stat-pill strong {
+      color: var(--accent-yellow);
+    }
+
+    /* แผนที่ด่าน (Level Map) */
+    .map-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .map-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .map-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      color: var(--text-main);
+    }
+
+    .map-legend {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .level-map-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+    }
+
+    .level-node {
+      font-family: var(--font-display);
+      border-radius: 14px;
+      padding: 8px 4px;
+      min-height: 60px;
+      border: 2px solid var(--surface-border);
+      background: rgba(34, 18, 76, 0.85);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+
+    .level-node:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: var(--selected-cyan);
+    }
+
+    .level-node:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+
+    .level-node.is-cleared {
+      background: rgba(61, 220, 132, 0.16);
+      border-color: rgba(61, 220, 132, 0.65);
+      box-shadow: 0 4px 0 rgba(31, 157, 87, 0.55);
+    }
+
+    .level-node.is-current {
+      background: var(--accent-yellow);
+      color: var(--accent-yellow-text);
+      border-color: var(--accent-yellow-border);
+      box-shadow: 0 4px 0 var(--accent-yellow-shadow), 0 0 16px rgba(255, 216, 77, 0.35);
+    }
+
+    .level-node.is-locked {
+      background: rgba(18, 9, 44, 0.55);
+      color: rgba(216, 204, 255, 0.42);
+      border-color: rgba(186, 164, 255, 0.15);
+      cursor: not-allowed;
+    }
+
+    .node-num {
+      font-size: 1.05rem;
+      font-weight: 600;
+      line-height: 1.1;
+    }
+
+    .node-sub {
+      font-size: 0.72rem;
+      line-height: 1;
+      letter-spacing: 1px;
+    }
+
+    .home-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    /* =========================================================================
+       5. หน้าจอเล่นเกม (Game Screen)
+    ========================================================================= */
+    .game-screen {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* แถบด้านบน (Top HUD) */
+    .hud-bar {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-radius: 20px;
+    }
+
+    .hud-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .hud-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+    }
+
+    .hud-tag {
+      padding: 3px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid var(--surface-border);
+      white-space: nowrap;
+    }
+
+    .hud-tag-score {
+      color: var(--accent-yellow);
+      border-color: rgba(255, 216, 77, 0.45);
+      background: rgba(255, 216, 77, 0.12);
+    }
+
+    .progress-track {
+      width: 100%;
+      max-width: 260px;
+      height: 8px;
+      background: rgba(15, 7, 36, 0.8);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(186, 164, 255, 0.25);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 5%;
+      background: linear-gradient(90deg, var(--selected-cyan), var(--accent-yellow));
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    /* พื้นที่เล่นเกมหลัก (ปรับเป็น 1 หรือ 2 คอลัมน์ตามขนาดจอ) */
+    .game-workspace {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .workspace-left,
+    .workspace-right {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* กล่องคำใบ้ */
+    .clue-box {
+      padding: 14px 16px;
+      text-align: center;
+      border-radius: 20px;
+    }
+
+    .clue-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .clue-pill {
+      font-family: var(--font-display);
+      font-size: 0.82rem;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(255, 216, 77, 0.18);
+      border: 1px solid rgba(255, 216, 77, 0.5);
+      color: var(--accent-yellow);
+    }
+
+    .clue-length-pill {
+      font-family: var(--font-display);
+      font-size: 0.82rem;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(110, 231, 255, 0.16);
+      border: 1px solid rgba(110, 231, 255, 0.45);
+      color: var(--selected-cyan);
+    }
+
+    .clue-text {
+      margin: 0;
+      font-size: clamp(1rem, 2.5vw, 1.15rem);
+      font-weight: 600;
+      line-height: 1.5;
+      color: var(--text-main);
+    }
+
+    .extra-clue-box {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 14px;
+      background: rgba(110, 231, 255, 0.14);
+      border: 1.5px solid rgba(110, 231, 255, 0.45);
+      color: #e6fbff;
+      font-size: 0.94rem;
+      line-height: 1.45;
+    }
+
+    /* พื้นที่การ์ดตัวอักษร */
+    .tiles-box {
+      padding: 16px 14px;
+      border-radius: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .tiles-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: clamp(8px, 2vmin, 13px);
+      width: 100%;
+    }
+
+    .letter-tile {
+      font-family: var(--font-display);
+      font-weight: 600;
+      width: var(--tile-size);
+      height: var(--tile-size);
+      font-size: var(--tile-font);
+      border-radius: 16px;
+      background: var(--tile-bg);
+      color: var(--tile-text);
+      border: 2px solid var(--tile-border);
+      box-shadow: 0 5px 0 var(--tile-shadow), 0 8px 16px rgba(10, 4, 28, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  box-shadow 0.14s ease,
+                  background-color 0.16s ease,
+                  color 0.16s ease;
+    }
+
+    .letter-tile:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+
+    .letter-tile:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 var(--tile-shadow);
+    }
+
+    /* การ์ดพิเศษ: ตัวอักษรแรกของคำ (สีเหลืองเลมอน) */
+    .letter-tile.is-first {
+      background: var(--accent-yellow);
+      color: var(--accent-yellow-text);
+      border-color: var(--accent-yellow-border);
+      box-shadow: 0 5px 0 var(--accent-yellow-shadow), 0 8px 18px rgba(255, 216, 77, 0.3);
+    }
+
+    .letter-tile.is-first::after {
+      content: '★';
+      position: absolute;
+      top: 3px;
+      right: 5px;
+      font-size: 0.65rem;
+      color: var(--accent-yellow-text);
+      opacity: 0.78;
+      pointer-events: none;
+    }
+
+    /* การ์ดที่ถูกเลือกแล้ว (สีฟ้าเรืองแสง) */
+    .letter-tile.is-selected {
+      background: var(--selected-cyan);
+      color: var(--selected-cyan-text);
+      border-color: #d6f8ff;
+      box-shadow: 0 2px 0 var(--selected-cyan-shadow), 0 0 16px var(--selected-cyan-glow);
+      transform: translateY(3px) scale(0.94);
+      opacity: 0.62;
+      cursor: default;
+    }
+
+    .tiles-legend {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      text-align: center;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      background: var(--accent-yellow);
+      border: 1px solid var(--accent-yellow-border);
+    }
+
+    /* พื้นที่ช่องคำตอบ */
+    .answer-box {
+      padding: 14px;
+      border-radius: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .answer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-display);
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    .potential-score {
+      color: var(--accent-yellow);
+    }
+
+    .answer-slots {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: clamp(5px, 1.5vmin, 9px);
+      min-height: calc(var(--slot-size) + 8px);
+      align-items: center;
+    }
+
+    .answer-slot {
+      font-family: var(--font-display);
+      font-weight: 600;
+      width: var(--slot-size);
+      height: var(--slot-size);
+      font-size: var(--slot-font);
+      border-radius: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease;
+    }
+
+    .answer-slot.is-empty {
+      background: rgba(15, 7, 36, 0.62);
+      border: 2px dashed rgba(186, 164, 255, 0.45);
+      color: transparent;
+      cursor: default;
+    }
+
+    .answer-slot.is-filled {
+      background: var(--selected-cyan);
+      color: var(--selected-cyan-text);
+      border: 2px solid #d6f8ff;
+      box-shadow: 0 4px 0 var(--selected-cyan-shadow), 0 0 14px var(--selected-cyan-glow);
+      cursor: pointer;
+      animation: popIn 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .answer-slot.is-filled:hover {
+      transform: translateY(-2px);
+    }
+
+    .answer-slot.is-correct {
+      background: var(--state-correct) !important;
+      color: #0b2e1a !important;
+      border-color: #c2f7d8 !important;
+      box-shadow: 0 4px 0 var(--state-correct-shadow), 0 0 18px rgba(61, 220, 132, 0.55) !important;
+      animation: jumpCelebrate 0.42s ease forwards;
+    }
+
+    .answer-slot.is-wrong {
+      background: var(--state-wrong) !important;
+      color: #ffffff !important;
+      border-color: #ffd0da !important;
+      box-shadow: 0 4px 0 var(--state-wrong-shadow), 0 0 16px rgba(255, 107, 138, 0.5) !important;
+    }
+
+    /* ปรับขนาดช่องคำตอบอัตโนมัติสำหรับคำยาว (11-13 ช่อง) */
+    .answer-slots.is-long-word .answer-slot {
+      width: clamp(32px, 8.2vmin, 50px);
+      height: clamp(36px, 9vmin, 52px);
+      font-size: clamp(0.95rem, 3vmin, 1.45rem);
+      border-radius: 10px;
+    }
+
+    /* แถวปุ่มควบคุม (ไม่มีปุ่มตรวจคำตอบ และไม่มีปุ่มข้ามด่าน) */
+    .controls-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .hint-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: rgba(42, 21, 96, 0.9);
+      color: var(--accent-yellow);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    /* =========================================================================
+       6. หน้าสรุปคะแนนและระบบฟีดแบ็ก (Summary Screen)
+    ========================================================================= */
+    .summary-screen {
+      max-width: 720px;
+      padding: clamp(18px, 3.5vw, 30px);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      text-align: center;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .summary-stat-card {
+      background: var(--surface-card);
+      border: 1.5px solid var(--surface-border);
+      border-radius: 16px;
+      padding: 12px 8px;
+    }
+
+    .summary-stat-label {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .summary-stat-value {
+      font-family: var(--font-display);
+      font-size: clamp(1.15rem, 3.2vw, 1.55rem);
+      font-weight: 600;
+      color: var(--accent-yellow);
+    }
+
+    /* กล่องฟีดแบ็ก 1-5 ดาว */
+    .feedback-section {
+      background: var(--surface-card);
+      border: 1.5px solid var(--surface-border);
+      border-radius: 18px;
+      padding: 16px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .feedback-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      color: var(--selected-cyan);
+    }
+
+    .star-rating-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .star-rate-btn {
+      background: transparent;
+      border: none;
+      font-size: 1.9rem;
+      cursor: pointer;
+      color: rgba(216, 204, 255, 0.35);
+      padding: 2px 4px;
+      transition: transform 0.14s ease, color 0.14s ease;
+    }
+
+    .star-rate-btn.is-active {
+      color: var(--accent-yellow);
+      text-shadow: 0 0 12px rgba(255, 216, 77, 0.55);
+    }
+
+    .star-rate-btn:hover {
+      transform: scale(1.15);
+    }
+
+    .feedback-textarea {
+      width: 100%;
+      min-height: 76px;
+      resize: vertical;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 2px solid var(--surface-border);
+      background: rgba(18, 9, 44, 0.82);
+      color: var(--text-main);
+      font-size: 0.96rem;
+    }
+
+    .feedback-privacy-note {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .feedback-status-box {
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-family: var(--font-display);
+      font-size: 0.92rem;
+      text-align: center;
+      background: rgba(61, 220, 132, 0.14);
+      border: 1.5px solid var(--state-correct);
+      color: var(--state-correct);
+    }
+
+    .feedback-status-box.is-warning {
+      background: rgba(255, 216, 77, 0.14);
+      border-color: var(--accent-yellow);
+      color: var(--accent-yellow);
+    }
+
+    /* =========================================================================
+       7. Modal ผ่านด่าน & Toast แจ้งเตือน & Canvas พลุ
+    ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(12, 6, 30, 0.78);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: linear-gradient(180deg, #321b72 0%, #1d1042 100%);
+      border: 2px solid var(--state-correct);
+      border-radius: 26px;
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .modal-stars {
+      display: flex;
+      gap: 8px;
+      font-size: 2.6rem;
+      line-height: 1;
+    }
+
+    .modal-word {
+      margin: 4px 0 0;
+      font-family: var(--font-display);
+      font-size: 1.85rem;
+      color: var(--accent-yellow);
+    }
+
+    .modal-meaning {
+      margin: 0;
+      font-size: 0.96rem;
+      color: var(--text-muted);
+      background: rgba(15, 7, 36, 0.6);
+      padding: 10px 14px;
+      border-radius: 14px;
+      width: 100%;
+      line-height: 1.45;
+    }
+
+    .modal-score-pill {
+      font-family: var(--font-display);
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(61, 220, 132, 0.18);
+      border: 1.5px solid var(--state-correct);
+      color: var(--state-correct);
+      font-size: 1.05rem;
+    }
+
+    .toast-stack {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 70;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: min(92vw, 420px);
+      pointer-events: none;
+    }
+
+    .toast {
+      font-family: var(--font-display);
+      padding: 9px 16px;
+      border-radius: 14px;
+      font-size: 0.92rem;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      border: 1.5px solid transparent;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .toast-info { background: #2d1860; border-color: var(--selected-cyan); color: #ffffff; }
+    .toast-success { background: #165c37; border-color: var(--state-correct); color: #ffffff; }
+    .toast-error { background: #6e1830; border-color: var(--state-wrong); color: #ffffff; }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    /* =========================================================================
+       8. แอนิเมชัน และการรองรับ prefers-reduced-motion
+    ========================================================================= */
+    @keyframes popIn {
+      0% { transform: scale(0.6); opacity: 0.3; }
+      75% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    @keyframes jumpCelebrate {
+      0% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-9px) scale(1.08); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    @keyframes starPop {
+      0% { transform: scale(0) rotate(-30deg); opacity: 0; }
+      75% { transform: scale(1.2) rotate(6deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .animate-shake { animation: shakeX 0.4s ease-in-out; }
+    .animate-star { animation: starPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* =========================================================================
+       9. Responsive Breakpoints ตามอุปกรณ์
+    ========================================================================= */
+
+    /* โทรศัพท์แนวนอน: สองคอลัมน์ ย่อให้พอดีความสูงจอ */
+    @media (orientation: landscape) and (max-height: 540px) {
+      :root {
+        --tile-size: clamp(38px, 11.5vmin, 52px);
+        --tile-font: clamp(1rem, 4vmin, 1.45rem);
+        --slot-size: clamp(34px, 10vmin, 46px);
+        --slot-font: clamp(0.95rem, 3.6vmin, 1.35rem);
+      }
+
+      .app-shell {
+        padding-top: 6px;
+        padding-bottom: 6px;
+        justify-content: flex-start;
+      }
+
+      .game-screen {
+        gap: 8px;
+      }
+
+      .hud-bar {
+        padding: 6px 12px;
+      }
+
+      .game-workspace {
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 10px;
+      }
+
+      .clue-box, .tiles-box, .answer-box {
+        padding: 10px 12px;
+      }
+
+      .level-map-grid {
+        grid-template-columns: repeat(6, 1fr);
+      }
+    }
+
+    /* แท็บเล็ต (กว้างตั้งแต่ 700px): การ์ดและช่องคำตอบใหญ่ขึ้น แผนที่ด่านแสดง 9 คอลัมน์ */
+    @media (min-width: 700px) {
+      :root {
+        --tile-size: clamp(58px, 9.5vmin, 78px);
+        --tile-font: clamp(1.55rem, 3.6vmin, 2.2rem);
+        --slot-size: clamp(50px, 8.2vmin, 68px);
+        --slot-font: clamp(1.35rem, 3.2vmin, 1.95rem);
+      }
+
+      .player-form-row {
+        flex-direction: row;
+        align-items: flex-end;
+      }
+
+      .level-map-grid {
+        grid-template-columns: repeat(9, 1fr);
+        gap: 10px;
+      }
+
+      .answer-slots.is-long-word .answer-slot {
+        width: clamp(40px, 6.4vmin, 56px);
+        height: clamp(44px, 7vmin, 58px);
+        font-size: clamp(1.15rem, 2.5vmin, 1.6rem);
+      }
+    }
+
+    /* แล็ปท็อป (กว้างตั้งแต่ 1000px): ซ้ายเป็นคำใบ้กับการ์ด ขวาเป็นช่องคำตอบกับปุ่ม */
+    @media (min-width: 1000px) {
+      .game-workspace {
+        grid-template-columns: 1.12fr 0.88fr;
+        gap: 18px;
+        align-items: stretch;
+      }
+
+      .workspace-left,
+      .workspace-right {
+        gap: 16px;
+      }
+
+      .answer-box {
+        flex: 1;
+        justify-content: center;
+        padding: 20px;
+      }
+
+      .tiles-box {
+        flex: 1;
+        justify-content: center;
+        padding: 22px 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- แคนวาสพลุเฉลิมฉลอง -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- กล่องแจ้งเตือน Toast -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <div class="app-shell">
+
+    <!-- =======================================================================
+         หน้าจอที่ 1: หน้าแรก (ใส่ชื่อผู้เล่น + แผนที่ 18 ด่าน)
+    ======================================================================== -->
+    <main id="screen-home" class="panel home-screen">
+      <header class="home-header">
+        <span class="galaxy-badge">🌌 ธีมม่วงกาแล็กซี่ • 18 ด่านคำศัพท์</span>
+        <h1 class="game-title">Computer Word Puzzle</h1>
+        <p class="game-subtitle">ปริศนาคำศัพท์คอมพิวเตอร์</p>
+      </header>
+
+      <!-- ส่วนกรอกชื่อผู้เล่น (จำเป็นก่อนเริ่มเล่น) -->
+      <section class="player-card" aria-label="ข้อมูลผู้เล่น">
+        <div class="player-form-row">
+          <div class="input-group">
+            <label for="player-name-input" class="input-label">ชื่อผู้เล่น (ต้องระบุก่อนเริ่มเกม)</label>
+            <input
+              id="player-name-input"
+              type="text"
+              class="text-input"
+              maxlength="30"
+              placeholder="พิมพ์ชื่อเล่นหรือชื่อจริงของคุณ..."
+              autocomplete="name"
+            />
+          </div>
+          <button id="btn-start-play" type="button" class="btn btn-primary">
+            🚀 เริ่มเล่น / เล่นต่อ
+          </button>
+        </div>
+        <div id="name-error" class="input-error" role="alert"></div>
+
+        <div class="home-stats-bar">
+          <div class="stat-pills">
+            <span class="stat-pill">ผ่านแล้ว: <strong id="home-cleared-count">0</strong>/18</span>
+            <span class="stat-pill">คะแนนรวม: <strong id="home-total-score">0</strong></span>
+            <span class="stat-pill">ดาวสะสม: <strong id="home-total-stars">0</strong>/54 ⭐</span>
+          </div>
+          <button id="btn-open-summary-home" type="button" class="btn btn-cyan hidden">
+            🏆 ดูหน้าสรุปคะแนน
+          </button>
+        </div>
+      </section>
+
+      <!-- แผนที่ด่านทั้ง 18 ด่าน -->
+      <section class="map-section" aria-label="แผนที่ด่าน">
+        <div class="map-header">
+          <h2 class="map-title">🗺️ แผนที่ด่าน (เรียงจาก 3 ช่อง ถึง 13 ช่อง)</h2>
+          <span class="map-legend">🔒 ล็อก • ⭐ ผ่านแล้ว (เล่นซ้ำได้)</span>
+        </div>
+        <div id="level-map-grid" class="level-map-grid">
+          <!-- สร้างปุ่มด่าน 1-18 ด้วย JavaScript -->
+        </div>
+      </section>
+    </main>
+
+    <!-- =======================================================================
+         หน้าจอที่ 2: หน้าจอเล่นเกมหลัก
+    ======================================================================== -->
+    <section id="screen-game" class="game-screen hidden" aria-label="หน้าจอเล่นเกม">
+      <!-- แถบ HUD ด้านบน -->
+      <header class="panel hud-bar">
+        <button id="btn-home" type="button" class="btn btn-secondary btn-icon" title="กลับหน้าหลัก" aria-label="กลับหน้าหลัก">
+          🏠 <span class="hidden-mobile-label">หน้าหลัก</span>
+        </button>
+
+        <div class="hud-center">
+          <div class="hud-meta">
+            <span class="hud-tag">ด่าน <strong id="hud-level">1</strong>/18</span>
+            <span class="hud-tag hud-tag-score">🏆 <strong id="hud-score">0</strong></span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="1" aria-valuemax="18" aria-valuenow="1" id="hud-progress-role">
+            <div id="hud-progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <button id="btn-extra-clue" type="button" class="btn btn-cyan btn-icon" title="แสดงคำใบ้เพิ่มเติม (ฟรี)" aria-label="แสดงคำใบ้เพิ่มเติม ฟรี">
+          ?
+        </button>
+      </header>
+
+      <!-- พื้นที่เล่นเกม: ซ้าย = คำใบ้ + การ์ด | ขวา = ช่องคำตอบ + ปุ่ม -->
+      <div class="game-workspace">
+        <!-- คอลัมน์ซ้าย -->
+        <div class="workspace-left">
+          <!-- กล่องคำใบ้ -->
+          <div class="panel clue-box">
+            <div class="clue-header">
+              <span class="clue-pill">💡 คำใบ้หลัก</span>
+              <span id="clue-length-pill" class="clue-length-pill">3 ช่อง</span>
+            </div>
+            <p id="clue-text" class="clue-text">กำลังโหลดคำใบ้...</p>
+            <div id="extra-clue-box" class="extra-clue-box hidden">
+              <strong>🔎 คำใบ้เพิ่มเติม (ฟรี):</strong>
+              <span id="extra-clue-text"></span>
+            </div>
+          </div>
+
+          <!-- กล่องการ์ดตัวอักษร -->
+          <div class="panel tiles-box">
+            <div id="tiles-grid" class="tiles-grid" aria-label="การ์ดตัวอักษร">
+              <!-- สร้างการ์ดด้วย JavaScript -->
+            </div>
+            <p class="tiles-legend">
+              <span class="legend-dot" aria-hidden="true"></span>
+              การ์ดสีเหลืองคือตัวอักษรแรกของคำ • แตะการ์ดเพื่อเติมลงช่อง
+            </p>
+          </div>
+        </div>
+
+        <!-- คอลัมน์ขวา -->
+        <div class="workspace-right">
+          <!-- กล่องช่องคำตอบ (ตรวจอัตโนมัติเมื่อครบ) -->
+          <div class="panel answer-box">
+            <div class="answer-header">
+              <span>ช่องคำตอบ (แตะช่องเพื่อเอาออก)</span>
+              <span class="potential-score">คะแนนด่านนี้: <strong id="level-potential-score">100</strong></span>
+            </div>
+            <div id="answer-slots" class="answer-slots" aria-label="ช่องคำตอบ">
+              <!-- สร้างช่องคำตอบด้วย JavaScript -->
+            </div>
+          </div>
+
+          <!-- ปุ่มควบคุม: ปุ่มช่วยเรียง (2 ครั้ง/ด่าน) และ ปุ่มรีเซ็ต -->
+          <div class="controls-bar">
+            <button id="btn-auto-place" type="button" class="btn btn-primary">
+              <span>✨ ช่วยเรียง</span>
+              <span id="hint-remaining-badge" class="hint-badge">2</span>
+            </button>
+            <button id="btn-reset" type="button" class="btn btn-secondary">
+              🔄 รีเซ็ต
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         หน้าจอที่ 3: หน้าสรุปคะแนนเมื่อผ่านครบทั้ง 18 ด่าน + ฟีดแบ็ก 1-5 ดาว
+    ======================================================================== -->
+    <section id="screen-summary" class="panel summary-screen hidden" aria-label="สรุปคะแนน">
+      <div>
+        <div style="font-size: 3rem; line-height: 1.1;">🏆</div>
+        <h2 class="game-title" style="margin-top: 6px;">พิชิตครบทั้ง 18 ด่านแล้ว!</h2>
+        <p class="game-subtitle">ยอดเยี่ยมมาก <span id="summary-player-name">ผู้เล่น</span></p>
+      </div>
+
+      <!-- สถิติรวม: ชื่อ คะแนนรวม ดาวเฉลี่ย -->
+      <div class="summary-stats">
+        <div class="summary-stat-card">
+          <div class="summary-stat-label">ผู้เล่น</div>
+          <div id="summary-stat-name" class="summary-stat-value" style="color: var(--selected-cyan); font-size: 1.1rem;">-</div>
+        </div>
+        <div class="summary-stat-card">
+          <div class="summary-stat-label">คะแนนรวม</div>
+          <div id="summary-total-score" class="summary-stat-value">0</div>
+        </div>
+        <div class="summary-stat-card">
+          <div class="summary-stat-label">ดาวเฉลี่ย</div>
+          <div class="summary-stat-value">⭐ <span id="summary-avg-stars">0.00</span></div>
+        </div>
+      </div>
+
+      <!-- ส่วนให้คะแนน 1-5 ดาว และเขียนความคิดเห็นฟีดแบ็ก -->
+      <div class="feedback-section">
+        <h3 class="feedback-title">💬 ให้คะแนนและแสดงความคิดเห็นเกี่ยวกับเกมนี้</h3>
+
+        <div>
+          <span class="input-label">ความพึงพอใจ (1–5 ดาว):</span>
+          <div id="feedback-star-row" class="star-rating-row" role="radiogroup" aria-label="ให้ดาว 1 ถึง 5">
+            <button type="button" class="star-rate-btn is-active" data-star="1" aria-label="1 ดาว">★</button>
+            <button type="button" class="star-rate-btn is-active" data-star="2" aria-label="2 ดาว">★</button>
+            <button type="button" class="star-rate-btn is-active" data-star="3" aria-label="3 ดาว">★</button>
+            <button type="button" class="star-rate-btn is-active" data-star="4" aria-label="4 ดาว">★</button>
+            <button type="button" class="star-rate-btn is-active" data-star="5" aria-label="5 ดาว">★</button>
+          </div>
+        </div>
+
+        <textarea
+          id="feedback-input"
+          class="feedback-textarea"
+          maxlength="240"
+          placeholder="เขียนความคิดเห็นหรือคำแนะนำเพิ่มเติมที่นี่..."
+        ></textarea>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <p class="feedback-privacy-note">🔒 ความคิดเห็นของคุณจะถูกส่งถึงผู้สร้างเกมโดยตรงเท่านั้น</p>
+          <button id="btn-submit-feedback" type="button" class="btn btn-primary">
+            📨 ส่งความคิดเห็น
+          </button>
+        </div>
+
+        <!-- ข้อความยืนยันหลังส่งฟีดแบ็ก (ไม่แสดงรายการความคิดเห็นของผู้เล่น) -->
+        <div id="feedback-status" class="feedback-status-box hidden" role="status" aria-live="polite"></div>
+      </div>
+
+      <!-- ปุ่มเล่นอีกครั้ง และ กลับหน้าหลัก -->
+      <div class="home-actions">
+        <button id="btn-play-again" type="button" class="btn btn-primary">
+          🔁 เล่นอีกครั้ง (เริ่มด่าน 1)
+        </button>
+        <button id="btn-summary-home" type="button" class="btn btn-secondary">
+          🏠 กลับหน้าหลัก
+        </button>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- =========================================================================
+       Modal: แสดงผลเมื่อตอบถูกและผ่านด่าน
+  ========================================================================== -->
+  <div id="modal-clear" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-word">
+    <div class="modal-card">
+      <span class="galaxy-badge" style="color: var(--state-correct); border-color: var(--state-correct); background: rgba(61, 220, 132, 0.14);">
+        🎉 ตอบถูกต้อง!
+      </span>
+      <div id="modal-stars" class="modal-stars" aria-label="ดาวที่ได้รับ"></div>
+      <h3 id="modal-word" class="modal-word">ไฟล์</h3>
+      <p id="modal-meaning" class="modal-meaning"></p>
+      <div class="modal-score-pill">
+        คะแนนรอบนี้: <strong id="modal-earned-score">100</strong> คะแนน
+      </div>
+      <button id="btn-next-level" type="button" class="btn btn-primary" style="width: 100%; margin-top: 6px;">
+        ด่านถัดไป ➡️
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       JavaScript: ระบบเกมทั้งหมด (Vanilla JS ล้วน)
+  ========================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* =======================================================================
+         1. ข้อมูลคำศัพท์คอมพิวเตอร์ทั้ง 18 ด่าน (เรียงจาก 3 ช่อง ถึง 13 ช่อง)
+            - แบ่งการ์ด (tokens) ล่วงหน้าอย่างถูกต้อง รวมสระบน/ล่างและวรรณยุกต์
+            - ไม่มีตัวอักษรหลอก การ์ดเท่ากับจำนวนช่องคำตอบพอดี
+      ======================================================================= */
+      const LEVELS = [
+        {
+          id: 1,
+          word: 'ไฟล์',
+          tokens: ['ไ', 'ฟ', 'ล์'],
+          clue: 'เอกสาร รูปภาพ หรือข้อมูลที่บันทึกจัดเก็บไว้ในคอมพิวเตอร์',
+          extraClue: 'ขึ้นต้นด้วยสระ "ไ" มี 3 การ์ด เช่น ไฟล์รายงาน หรือไฟล์รูปภาพ'
+        },
+        {
+          id: 2,
+          word: 'เมาส์',
+          tokens: ['เ', 'ม', 'า', 'ส์'],
+          clue: 'อุปกรณ์ที่ใช้ชี้ คลิก และลากเลือกสิ่งต่าง ๆ บนหน้าจอ',
+          extraClue: 'รูปร่างคล้ายหนู มีปุ่มคลิกซ้าย คลิกขวา และลูกกลิ้งตรงกลาง'
+        },
+        {
+          id: 3,
+          word: 'ข้อมูล',
+          tokens: ['ข้', 'อ', 'มู', 'ล'],
+          clue: 'ข้อเท็จจริง ตัวเลข ข้อความ หรือภาพที่เราป้อนและจัดเก็บในคอมพิวเตอร์',
+          extraClue: 'ภาษาอังกฤษเรียกว่า Data เป็นวัตถุดิบสำคัญในการประมวลผล'
+        },
+        {
+          id: 4,
+          word: 'จอภาพ',
+          tokens: ['จ', 'อ', 'ภ', 'า', 'พ'],
+          clue: 'อุปกรณ์แสดงผลข้อความ รูปภาพ และวิดีโอให้ผู้ใช้มองเห็น',
+          extraClue: 'หน้าตาคล้ายโทรทัศน์ ภาษาอังกฤษเรียกว่า Monitor'
+        },
+        {
+          id: 5,
+          word: 'รหัสผ่าน',
+          tokens: ['ร', 'หั', 'ส', 'ผ่', 'า', 'น'],
+          clue: 'ชุดตัวอักษรหรือตัวเลขลับที่ใช้ยืนยันตัวตนก่อนเข้าใช้งานระบบ',
+          extraClue: 'ภาษาอังกฤษคือ Password ควรตั้งให้คาดเดายากและไม่บอกผู้อื่น'
+        },
+        {
+          id: 6,
+          word: 'เว็บไซต์',
+          tokens: ['เ', 'ว็', 'บ', 'ไ', 'ซ', 'ต์'],
+          clue: 'แหล่งรวมหน้าข้อมูลบนอินเทอร์เน็ตที่เปิดชมผ่านเว็บเบราว์เซอร์ได้',
+          extraClue: 'มักมีที่อยู่ขึ้นต้นด้วย www. เช่น หน้าเว็บของโรงเรียน'
+        },
+        {
+          id: 7,
+          word: 'คีย์บอร์ด',
+          tokens: ['คี', 'ย์', 'บ', 'อ', 'ร์', 'ด'],
+          clue: 'อุปกรณ์ที่ใช้พิมพ์ตัวอักษร ตัวเลข และป้อนคำสั่งเข้าสู่คอมพิวเตอร์',
+          extraClue: 'มีปุ่มกดจำนวนมาก เรียกอีกชื่อหนึ่งว่า แป้นพิมพ์'
+        },
+        {
+          id: 8,
+          word: 'โปรแกรม',
+          tokens: ['โ', 'ป', 'ร', 'แ', 'ก', 'ร', 'ม'],
+          clue: 'ชุดคำสั่งที่ทำให้คอมพิวเตอร์ทำงานต่าง ๆ เช่น พิมพ์งานหรือวาดภาพ',
+          extraClue: 'ตัวอย่างเช่น โปรแกรม Word, Paint หรือเกมคอมพิวเตอร์'
+        },
+        {
+          id: 9,
+          word: 'โฟลเดอร์',
+          tokens: ['โ', 'ฟ', 'ล', 'เ', 'ด', 'อ', 'ร์'],
+          clue: 'แฟ้มเสมือนที่ใช้จัดระเบียบและเก็บรวมไฟล์หลาย ๆ ไฟล์ไว้ด้วยกัน',
+          extraClue: 'ไอคอนบนหน้าจอมักเป็นรูปแฟ้มเอกสารสีเหลือง'
+        },
+        {
+          id: 10,
+          word: 'ฐานข้อมูล',
+          tokens: ['ฐ', 'า', 'น', 'ข้', 'อ', 'มู', 'ล'],
+          clue: 'แหล่งจัดเก็บข้อมูลจำนวนมากอย่างเป็นระบบเพื่อให้ค้นหาและเรียกใช้ได้เร็ว',
+          extraClue: 'ภาษาอังกฤษเรียกว่า Database ลงท้ายด้วยคำว่า "ข้อมูล"'
+        },
+        {
+          id: 11,
+          word: 'เครือข่าย',
+          tokens: ['เ', 'ค', 'รื', 'อ', 'ข่', 'า', 'ย'],
+          clue: 'การเชื่อมต่อคอมพิวเตอร์หลายเครื่องเข้าด้วยกันเพื่อแลกเปลี่ยนข้อมูล',
+          extraClue: 'ภาษาอังกฤษเรียกว่า Network เช่น ระบบแลน (LAN) ในห้องคอมพิวเตอร์'
+        },
+        {
+          id: 12,
+          word: 'ซอฟต์แวร์',
+          tokens: ['ซ', 'อ', 'ฟ', 'ต์', 'แ', 'ว', 'ร์'],
+          clue: 'ส่วนของชุดคำสั่งและโปรแกรมคอมพิวเตอร์ที่ไม่สามารถจับต้องด้วยมือได้',
+          extraClue: 'ทำงานคู่กับฮาร์ดแวร์ ลงท้ายด้วยคำว่า "แวร์"'
+        },
+        {
+          id: 13,
+          word: 'เครื่องพิมพ์',
+          tokens: ['เ', 'ค', 'รื่', 'อ', 'ง', 'พิ', 'ม', 'พ์'],
+          clue: 'อุปกรณ์ที่พิมพ์เอกสารหรือรูปภาพจากคอมพิวเตอร์ลงบนแผ่นกระดาษ',
+          extraClue: 'ภาษาอังกฤษเรียกว่า Printer ใช้หมึกในการพิมพ์ลงกระดาษ'
+        },
+        {
+          id: 14,
+          word: 'อินเทอร์เน็ต',
+          tokens: ['อิ', 'น', 'เ', 'ท', 'อ', 'ร์', 'เ', 'น็', 'ต'],
+          clue: 'เครือข่ายคอมพิวเตอร์ขนาดใหญ่ที่เชื่อมโยงผู้คนและข้อมูลทั่วโลกเข้าด้วยกัน',
+          extraClue: 'ใช้ค้นหาความรู้ ส่งอีเมล ดูวิดีโอ และสื่อสารออนไลน์ได้ทั่วโลก'
+        },
+        {
+          id: 15,
+          word: 'คอมพิวเตอร์',
+          tokens: ['ค', 'อ', 'ม', 'พิ', 'ว', 'เ', 'ต', 'อ', 'ร์'],
+          clue: 'เครื่องอิเล็กทรอนิกส์ที่ช่วยคำนวณ ประมวลผล และจัดเก็บข้อมูลอย่างรวดเร็ว',
+          extraClue: 'คำศัพท์หลักของวิชานี้ มีทั้งแบบตั้งโต๊ะและโน้ตบุ๊ก'
+        },
+        {
+          id: 16,
+          word: 'โปรแกรมเมอร์',
+          tokens: ['โ', 'ป', 'ร', 'แ', 'ก', 'ร', 'ม', 'เ', 'ม', 'อ', 'ร์'],
+          clue: 'ผู้เชี่ยวชาญที่มีหน้าที่เขียนโค้ดและพัฒนาโปรแกรมหรือแอปพลิเคชัน',
+          extraClue: 'ขึ้นต้นด้วยคำว่า "โปรแกรม" และลงท้ายด้วย "เมอร์"'
+        },
+        {
+          id: 17,
+          word: 'ระบบปฏิบัติการ',
+          tokens: ['ร', 'ะ', 'บ', 'บ', 'ป', 'ฏิ', 'บั', 'ติ', 'ก', 'า', 'ร'],
+          clue: 'ซอฟต์แวร์หลักที่ควบคุมการทำงานของเครื่องและเป็นตัวกลางระหว่างผู้ใช้กับฮาร์ดแวร์',
+          extraClue: 'ตัวอย่างเช่น Windows, macOS, Android และ iOS (OS)'
+        },
+        {
+          id: 18,
+          word: 'ไวรัสคอมพิวเตอร์',
+          tokens: ['ไ', 'ว', 'รั', 'ส', 'ค', 'อ', 'ม', 'พิ', 'ว', 'เ', 'ต', 'อ', 'ร์'],
+          clue: 'โปรแกรมอันตรายที่แอบแพร่กระจายและสร้างความเสียหายต่อไฟล์หรือระบบเครื่อง',
+          extraClue: 'รวมคำว่า "ไวรัส" กับ "คอมพิวเตอร์" เข้าด้วยกัน มีทั้งหมด 13 การ์ด'
+        }
+      ];
+
+      /* =======================================================================
+         2. ตั้งค่า Google Apps Script และจัดการ localStorage อย่างปลอดภัย
+      ======================================================================= */
+      // URL ของ Web App ที่เชื่อมต่อกับ Google Apps Script
+      const GOOGLE_SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbwW8YKzHHxvAkx5iytnaqjsPoq4-q_KicnnwhAZTS_TBNjfLfztQNt_HPuTt2H1lUcn/exec';
+
+      const STORAGE_KEYS = {
+        progress: 'cwp_galaxy_progress_v1'
+      };
+
+      function safeReadStorage(key, fallback) {
+        try {
+          const raw = window.localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (err) {
+          return fallback;
+        }
+      }
+
+      function safeWriteStorage(key, value) {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(value));
+        } catch (err) {
+          // ข้ามอย่างปลอดภัยหากเบราว์เซอร์ปิดการใช้ localStorage
+        }
+      }
+
+      // ป้องกัน HTML Injection โดย Escape อักขระพิเศษทั้งหมดก่อนแสดงผล
+      function escapeHTML(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      /* =======================================================================
+         3. ระบบเสียงประกอบ Web Audio API (ไม่ใช้ไฟล์ภายนอก)
+      ======================================================================= */
+      const SoundFX = {
+        ctx: null,
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+        tone(freq, dur, type = 'triangle', vol = 0.12, delay = 0) {
+          try {
+            this.init();
+            if (!this.ctx) return;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const t = this.ctx.currentTime + delay;
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + dur + 0.02);
+          } catch (e) {}
+        },
+        tap() { this.tone(560, 0.08, 'triangle', 0.14); },
+        undo() { this.tone(340, 0.08, 'sine', 0.11); },
+        hint() {
+          this.tone(660, 0.1, 'sine', 0.12, 0);
+          this.tone(880, 0.14, 'sine', 0.12, 0.07);
+        },
+        wrong() {
+          this.tone(220, 0.13, 'sawtooth', 0.08, 0);
+          this.tone(175, 0.18, 'sawtooth', 0.08, 0.1);
+        },
+        correct() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+            this.tone(n, 0.16, 'triangle', 0.14, i * 0.075);
+          });
+        }
+      };
+
+      /* =======================================================================
+         4. สถานะของเกม (Game State)
+      ======================================================================= */
+      const savedProgress = safeReadStorage(STORAGE_KEYS.progress, {
+        playerName: '',
+        unlockedLevel: 1,
+        bestScores: {},
+        bestStars: {}
+      });
+
+      const state = {
+        playerName: typeof savedProgress.playerName === 'string' ? savedProgress.playerName : '',
+        unlockedLevel: Math.min(LEVELS.length, Math.max(1, Number(savedProgress.unlockedLevel) || 1)),
+        bestScores: savedProgress.bestScores && typeof savedProgress.bestScores === 'object' ? savedProgress.bestScores : {},
+        bestStars: savedProgress.bestStars && typeof savedProgress.bestStars === 'object' ? savedProgress.bestStars : {},
+
+        // สถานะเฉพาะด่านที่กำลังเล่น
+        currentLevelIndex: 0,
+        tiles: [],             // [{ id, text, isFirst, used }]
+        selectedTileIds: [],   // ลำดับ tile.id ในช่องคำตอบ
+        hintsRemaining: 2,     // ปุ่มช่วยเรียง 2 ครั้งต่อด่าน
+        hintsUsed: 0,
+        wrongAttempts: 0,
+        isLocked: false,
+
+        // ดาวที่เลือกในฟอร์มฟีดแบ็ก (1-5) และสถานะกำลังส่งข้อมูล
+        selectedFeedbackStars: 5,
+        isSubmittingFeedback: false
+      };
+
+      function persistProgress() {
+        safeWriteStorage(STORAGE_KEYS.progress, {
+          playerName: state.playerName,
+          unlockedLevel: state.unlockedLevel,
+          bestScores: state.bestScores,
+          bestStars: state.bestStars
+        });
+      }
+
+      function getTotalBestScore() {
+        return Object.values(state.bestScores).reduce((sum, val) => sum + (Number(val) || 0), 0);
+      }
+
+      function getTotalBestStars() {
+        return Object.values(state.bestStars).reduce((sum, val) => sum + (Number(val) || 0), 0);
+      }
+
+      function getClearedCount() {
+        return Object.keys(state.bestScores).length;
+      }
+
+      /* =======================================================================
+         5. อ้างอิง DOM Elements
+      ======================================================================= */
+      const el = {
+        screenHome: document.getElementById('screen-home'),
+        screenGame: document.getElementById('screen-game'),
+        screenSummary: document.getElementById('screen-summary'),
+
+        playerNameInput: document.getElementById('player-name-input'),
+        nameError: document.getElementById('name-error'),
+        btnStartPlay: document.getElementById('btn-start-play'),
+        btnOpenSummaryHome: document.getElementById('btn-open-summary-home'),
+        homeClearedCount: document.getElementById('home-cleared-count'),
+        homeTotalScore: document.getElementById('home-total-score'),
+        homeTotalStars: document.getElementById('home-total-stars'),
+        levelMapGrid: document.getElementById('level-map-grid'),
+
+        btnHome: document.getElementById('btn-home'),
+        btnExtraClue: document.getElementById('btn-extra-clue'),
+        hudLevel: document.getElementById('hud-level'),
+        hudScore: document.getElementById('hud-score'),
+        hudProgressFill: document.getElementById('hud-progress-fill'),
+        hudProgressRole: document.getElementById('hud-progress-role'),
+
+        clueLengthPill: document.getElementById('clue-length-pill'),
+        clueText: document.getElementById('clue-text'),
+        extraClueBox: document.getElementById('extra-clue-box'),
+        extraClueText: document.getElementById('extra-clue-text'),
+
+        tilesGrid: document.getElementById('tiles-grid'),
+        answerSlots: document.getElementById('answer-slots'),
+        levelPotentialScore: document.getElementById('level-potential-score'),
+
+        btnAutoPlace: document.getElementById('btn-auto-place'),
+        hintRemainingBadge: document.getElementById('hint-remaining-badge'),
+        btnReset: document.getElementById('btn-reset'),
+
+        modalClear: document.getElementById('modal-clear'),
+        modalStars: document.getElementById('modal-stars'),
+        modalWord: document.getElementById('modal-word'),
+        modalMeaning: document.getElementById('modal-meaning'),
+        modalEarnedScore: document.getElementById('modal-earned-score'),
+        btnNextLevel: document.getElementById('btn-next-level'),
+
+        summaryPlayerName: document.getElementById('summary-player-name'),
+        summaryStatName: document.getElementById('summary-stat-name'),
+        summaryTotalScore: document.getElementById('summary-total-score'),
+        summaryAvgStars: document.getElementById('summary-avg-stars'),
+        feedbackStarRow: document.getElementById('feedback-star-row'),
+        feedbackInput: document.getElementById('feedback-input'),
+        btnSubmitFeedback: document.getElementById('btn-submit-feedback'),
+        feedbackStatus: document.getElementById('feedback-status'),
+        btnPlayAgain: document.getElementById('btn-play-again'),
+        btnSummaryHome: document.getElementById('btn-summary-home'),
+
+        toastStack: document.getElementById('toast-stack'),
+        confettiCanvas: document.getElementById('confetti-canvas')
+      };
+
+      /* =======================================================================
+         6. ระบบแจ้งเตือน Toast, การสลับหน้าจอ และตรวจสอบชื่อผู้เล่น
+      ======================================================================= */
+      function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        toast.textContent = message;
+        el.toastStack.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(-8px)';
+          setTimeout(() => toast.remove(), 260);
+        }, 2300);
+      }
+
+      function showScreen(screenName) {
+        el.screenHome.classList.add('hidden');
+        el.screenGame.classList.add('hidden');
+        el.screenSummary.classList.add('hidden');
+
+        if (screenName === 'home') {
+          el.screenHome.classList.remove('hidden');
+          renderHomeScreen();
+        } else if (screenName === 'game') {
+          el.screenGame.classList.remove('hidden');
+        } else if (screenName === 'summary') {
+          el.screenSummary.classList.remove('hidden');
+          renderSummaryScreen();
+        }
+      }
+
+      function validateAndSavePlayerName() {
+        const name = el.playerNameInput.value.trim();
+        if (!name) {
+          el.nameError.textContent = '⚠️ กรุณาใส่ชื่อผู้เล่นก่อนเริ่มเกม';
+          el.playerNameInput.focus();
+          SoundFX.wrong();
+          return false;
+        }
+        el.nameError.textContent = '';
+        state.playerName = name;
+        persistProgress();
+        return true;
+      }
+
+      /* =======================================================================
+         7. หน้าแรก (Home Screen) และแผนที่ 18 ด่าน
+      ======================================================================= */
+      function renderHomeScreen() {
+        el.playerNameInput.value = state.playerName;
+        el.homeClearedCount.textContent = getClearedCount();
+        el.homeTotalScore.textContent = getTotalBestScore();
+        el.homeTotalStars.textContent = getTotalBestStars();
+
+        if (getClearedCount() >= LEVELS.length) {
+          el.btnOpenSummaryHome.classList.remove('hidden');
+        } else {
+          el.btnOpenSummaryHome.classList.add('hidden');
+        }
+
+        renderLevelMap();
+      }
+
+      function renderLevelMap() {
+        el.levelMapGrid.innerHTML = '';
+
+        LEVELS.forEach((level, idx) => {
+          const isCleared = state.bestScores[level.id] != null;
+          const isUnlocked = level.id <= state.unlockedLevel;
+          const isCurrent = level.id === state.unlockedLevel && !isCleared;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'level-node';
+
+          if (isCleared) {
+            btn.classList.add('is-cleared');
+          } else if (isCurrent) {
+            btn.classList.add('is-current');
+          } else if (!isUnlocked) {
+            btn.classList.add('is-locked');
+          }
+
+          btn.disabled = !isUnlocked;
+          btn.setAttribute(
+            'aria-label',
+            isUnlocked ? `ด่านที่ ${level.id}` : `ด่านที่ ${level.id} ล็อกอยู่`
+          );
+
+          const numSpan = document.createElement('span');
+          numSpan.className = 'node-num';
+          numSpan.textContent = level.id;
+
+          const subSpan = document.createElement('span');
+          subSpan.className = 'node-sub';
+          if (isCleared) {
+            const stars = Number(state.bestStars[level.id]) || 1;
+            subSpan.textContent = '⭐'.repeat(stars);
+          } else if (isUnlocked) {
+            subSpan.textContent = '▶ เล่น';
+          } else {
+            subSpan.textContent = '🔒';
+          }
+
+          btn.appendChild(numSpan);
+          btn.appendChild(subSpan);
+
+          if (isUnlocked) {
+            btn.addEventListener('click', () => {
+              if (!validateAndSavePlayerName()) return;
+              SoundFX.init();
+              SoundFX.tap();
+              startLevel(idx);
+            });
+          }
+
+          el.levelMapGrid.appendChild(btn);
+        });
+      }
+
+      /* =======================================================================
+         8. ระบบสุ่มการ์ด เริ่มด่าน และแสดงผลการ์ด/ช่องคำตอบ
+      ======================================================================= */
+      function shuffleTiles(tokens) {
+        const targetWord = tokens.join('');
+        let deck = tokens.map((text, idx) => ({
+          id: idx,
+          text: text,
+          isFirst: idx === 0,
+          used: false
+        }));
+
+        // สุ่มแบบ Fisher-Yates และรับประกันว่าไม่เรียงตรงคำตอบอยู่แล้ว
+        for (let attempt = 0; attempt < 30; attempt++) {
+          for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [deck[i], deck[j]] = [deck[j], deck[i]];
+          }
+          if (deck.map((t) => t.text).join('') !== targetWord) {
+            return deck;
+          }
+        }
+
+        // กรณีบังเอิญสุ่มตรงคำตอบ ให้สลับคู่ที่ตัวอักษรต่างกัน
+        for (let i = 1; i < deck.length; i++) {
+          if (deck[i].text !== deck[0].text) {
+            [deck[0], deck[i]] = [deck[i], deck[0]];
+            break;
+          }
+        }
+        return deck;
+      }
+
+      function updateLevelScorePreview() {
+        const potential = Math.max(20, 100 - state.hintsUsed * 20);
+        el.levelPotentialScore.textContent = potential;
+        el.hintRemainingBadge.textContent = state.hintsRemaining;
+        el.btnAutoPlace.disabled = state.hintsRemaining <= 0 || state.isLocked;
+      }
+
+      function startLevel(index) {
+        const level = LEVELS[index];
+        if (!level) return;
+
+        state.currentLevelIndex = index;
+        state.selectedTileIds = [];
+        state.hintsRemaining = 2;
+        state.hintsUsed = 0;
+        state.wrongAttempts = 0;
+        state.isLocked = false;
+        state.tiles = shuffleTiles(level.tokens);
+
+        // อัปเดตแถบ HUD และแถบความคืบหน้า
+        el.hudLevel.textContent = level.id;
+        el.hudScore.textContent = getTotalBestScore();
+        const pct = Math.round((level.id / LEVELS.length) * 100);
+        el.hudProgressFill.style.width = `${pct}%`;
+        el.hudProgressRole.setAttribute('aria-valuenow', String(level.id));
+
+        // อัปเดตคำใบ้
+        el.clueLengthPill.textContent = `${level.tokens.length} ช่อง`;
+        el.clueText.textContent = level.clue;
+        el.extraClueText.textContent = level.extraClue;
+        el.extraClueBox.classList.add('hidden');
+        el.modalClear.classList.add('hidden');
+
+        updateLevelScorePreview();
+        renderTiles();
+        renderAnswerSlots();
+        showScreen('game');
+      }
+
+      function renderTiles() {
+        el.tilesGrid.innerHTML = '';
+
+        state.tiles.forEach((tile) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'letter-tile';
+          if (tile.isFirst) btn.classList.add('is-first');
+          if (tile.used) btn.classList.add('is-selected');
+
+          btn.textContent = tile.text;
+          btn.disabled = tile.used;
+          btn.setAttribute('aria-label', `ตัวอักษร ${tile.text}${tile.isFirst ? ' ตัวแรกของคำ' : ''}`);
+
+          btn.addEventListener('click', () => handleTileClick(tile.id));
+          el.tilesGrid.appendChild(btn);
+        });
+      }
+
+      function renderAnswerSlots(statusClass = '') {
+        const level = LEVELS[state.currentLevelIndex];
+        el.answerSlots.innerHTML = '';
+        el.answerSlots.classList.toggle('is-long-word', level.tokens.length >= 10);
+
+        for (let i = 0; i < level.tokens.length; i++) {
+          const slot = document.createElement('button');
+          slot.type = 'button';
+          slot.className = 'answer-slot';
+
+          if (i < state.selectedTileIds.length) {
+            const tile = state.tiles.find((t) => t.id === state.selectedTileIds[i]);
+            slot.classList.add('is-filled');
+            if (statusClass) slot.classList.add(statusClass);
+            slot.textContent = tile ? tile.text : '';
+            slot.setAttribute('aria-label', `ช่องที่ ${i + 1} ตัวอักษร ${slot.textContent} แตะเพื่อเอาออก`);
+            slot.addEventListener('click', () => handleSlotRemove(i));
+          } else {
+            slot.classList.add('is-empty');
+            slot.disabled = true;
+            slot.textContent = '•';
+            slot.setAttribute('aria-label', `ช่องที่ ${i + 1} ว่าง`);
+          }
+
+          el.answerSlots.appendChild(slot);
+        }
+      }
+
+      /* =======================================================================
+         9. การเลือกตัวอักษร ตรวจคำตอบอัตโนมัติ ปุ่มช่วยเรียง และผ่านด่าน
+      ======================================================================= */
+      function handleTileClick(tileId) {
+        if (state.isLocked) return;
+        const tile = state.tiles.find((t) => t.id === tileId);
+        if (!tile || tile.used) return;
+
+        tile.used = true;
+        state.selectedTileIds.push(tile.id);
+        SoundFX.tap();
+
+        renderTiles();
+        renderAnswerSlots();
+
+        const level = LEVELS[state.currentLevelIndex];
+        if (state.selectedTileIds.length === level.tokens.length) {
+          checkAnswerAutomatically();
+        }
+      }
+
+      function handleSlotRemove(slotIndex) {
+        if (state.isLocked) return;
+        const removedId = state.selectedTileIds[slotIndex];
+        if (removedId == null) return;
+
+        state.selectedTileIds.splice(slotIndex, 1);
+        const tile = state.tiles.find((t) => t.id === removedId);
+        if (tile) tile.used = false;
+
+        SoundFX.undo();
+        renderTiles();
+        renderAnswerSlots();
+      }
+
+      function clearAnswerSlots(playSound = false) {
+        state.tiles.forEach((t) => {
+          t.used = false;
+        });
+        state.selectedTileIds = [];
+        if (playSound) SoundFX.undo();
+        renderTiles();
+        renderAnswerSlots();
+      }
+
+      function handleAutoPlaceHint() {
+        if (state.isLocked || state.hintsRemaining <= 0) return;
+
+        const level = LEVELS[state.currentLevelIndex];
+
+        // หาตำแหน่งแรกที่ยังว่างหรือวางตัวอักษรไม่ตรงคำตอบ
+        let targetIndex = 0;
+        while (targetIndex < state.selectedTileIds.length) {
+          const placedTile = state.tiles.find((t) => t.id === state.selectedTileIds[targetIndex]);
+          if (!placedTile || placedTile.text !== level.tokens[targetIndex]) {
+            break;
+          }
+          targetIndex++;
+        }
+
+        // คืนการ์ดตั้งแต่ตำแหน่งที่ผิดเป็นต้นไปกลับลงตาราง
+        if (targetIndex < state.selectedTileIds.length) {
+          const toFree = state.selectedTileIds.splice(targetIndex);
+          toFree.forEach((id) => {
+            const tile = state.tiles.find((t) => t.id === id);
+            if (tile) tile.used = false;
+          });
+        }
+
+        // หาการ์ดที่ถูกต้องสำหรับตำแหน่งถัดไป
+        const neededText = level.tokens[targetIndex];
+        let matchTile = null;
+        if (targetIndex === 0) {
+          matchTile = state.tiles.find((t) => !t.used && t.isFirst && t.text === neededText);
+        }
+        if (!matchTile) {
+          matchTile = state.tiles.find((t) => !t.used && t.text === neededText);
+        }
+        if (!matchTile) return;
+
+        matchTile.used = true;
+        state.selectedTileIds.push(matchTile.id);
+        state.hintsRemaining--;
+        state.hintsUsed++;
+
+        SoundFX.hint();
+        updateLevelScorePreview();
+        renderTiles();
+        renderAnswerSlots();
+        showToast('ช่วยวางตัวอักษรถัดไปให้แล้ว (-20 คะแนน)', 'info');
+
+        if (state.selectedTileIds.length === level.tokens.length) {
+          checkAnswerAutomatically();
+        }
+      }
+
+      function calculateStars(hintsUsed, wrongAttempts) {
+        if (hintsUsed === 0 && wrongAttempts <= 2) return 3;
+        if ((hintsUsed <= 1 && wrongAttempts <= 4) || (hintsUsed === 0 && wrongAttempts <= 5)) return 2;
+        return 1;
+      }
+
+      function checkAnswerAutomatically() {
+        state.isLocked = true;
+        updateLevelScorePreview();
+
+        const level = LEVELS[state.currentLevelIndex];
+        const playerWord = state.selectedTileIds
+          .map((id) => {
+            const t = state.tiles.find((tile) => tile.id === id);
+            return t ? t.text : '';
+          })
+          .join('');
+
+        if (playerWord === level.word) {
+          SoundFX.correct();
+          renderAnswerSlots('is-correct');
+          launchConfetti();
+
+          const earnedScore = Math.max(20, 100 - state.hintsUsed * 20);
+          const earnedStars = calculateStars(state.hintsUsed, state.wrongAttempts);
+
+          // บันทึกเฉพาะคะแนนและดาวที่ดีที่สุดของแต่ละด่าน (เล่นซ้ำไม่ลดลง)
+          const prevScore = Number(state.bestScores[level.id]) || 0;
+          const prevStars = Number(state.bestStars[level.id]) || 0;
+          state.bestScores[level.id] = Math.max(prevScore, earnedScore);
+          state.bestStars[level.id] = Math.max(prevStars, earnedStars);
+
+          if (level.id < LEVELS.length && state.unlockedLevel <= level.id) {
+            state.unlockedLevel = level.id + 1;
+          }
+
+          persistProgress();
+          el.hudScore.textContent = getTotalBestScore();
+
+          setTimeout(() => {
+            showLevelClearModal(level, earnedScore, earnedStars);
+          }, 620);
+        } else {
+          state.wrongAttempts++;
+          SoundFX.wrong();
+          renderAnswerSlots('is-wrong');
+          el.answerSlots.classList.add('animate-shake');
+          showToast('ยังไม่ถูกต้อง ลองเรียงใหม่อีกครั้งนะ!', 'error');
+
+          setTimeout(() => {
+            el.answerSlots.classList.remove('animate-shake');
+            clearAnswerSlots(false);
+            state.isLocked = false;
+            updateLevelScorePreview();
+          }, 560);
+        }
+      }
+
+      function showLevelClearModal(level, earnedScore, earnedStars) {
+        el.modalStars.innerHTML = '';
+        for (let i = 1; i <= 3; i++) {
+          const span = document.createElement('span');
+          span.textContent = i <= earnedStars ? '⭐' : '☆';
+          if (i <= earnedStars) {
+            span.classList.add('animate-star');
+            span.style.animationDelay = `${(i - 1) * 0.1}s`;
+          } else {
+            span.style.opacity = '0.35';
+          }
+          el.modalStars.appendChild(span);
+        }
+
+        el.modalWord.textContent = level.word;
+        el.modalMeaning.textContent = level.clue;
+        el.modalEarnedScore.textContent = earnedScore;
+
+        const isLastLevel = state.currentLevelIndex >= LEVELS.length - 1;
+        el.btnNextLevel.textContent = isLastLevel ? '🏆 ดูสรุปคะแนนรวม' : 'ด่านถัดไป ➡️';
+        el.modalClear.classList.remove('hidden');
+      }
+
+      function handleNextLevel() {
+        SoundFX.tap();
+        el.modalClear.classList.add('hidden');
+        if (state.currentLevelIndex + 1 < LEVELS.length) {
+          startLevel(state.currentLevelIndex + 1);
+        } else {
+          showScreen('summary');
+        }
+      }
+
+      /* =======================================================================
+         10. หน้าสรุปคะแนน และ ระบบส่งฟีดแบ็กเข้า Google Sheet (เฉพาะผู้สร้างเกมเห็น)
+      ======================================================================= */
+      function renderSummaryScreen() {
+        const totalScore = getTotalBestScore();
+        const totalStars = getTotalBestStars();
+        const cleared = Math.max(1, getClearedCount());
+        const avgStars = (totalStars / cleared).toFixed(2);
+
+        el.summaryPlayerName.textContent = state.playerName || 'ผู้เล่น';
+        el.summaryStatName.textContent = state.playerName || 'ผู้เล่น';
+        el.summaryTotalScore.textContent = totalScore;
+        el.summaryAvgStars.textContent = avgStars;
+
+        el.feedbackStatus.classList.add('hidden');
+        updateFeedbackStarUI();
+      }
+
+      function updateFeedbackStarUI() {
+        const buttons = el.feedbackStarRow.querySelectorAll('.star-rate-btn');
+        buttons.forEach((btn) => {
+          const val = Number(btn.dataset.star);
+          btn.classList.toggle('is-active', val <= state.selectedFeedbackStars);
+        });
+      }
+
+      async function handleSubmitFeedback() {
+        if (state.isSubmittingFeedback) return;
+
+        const comment = el.feedbackInput.value.trim();
+        if (!comment) {
+          showToast('กรุณาพิมพ์ความคิดเห็นก่อนกดส่ง', 'error');
+          el.feedbackInput.focus();
+          return;
+        }
+
+        // ตรวจสอบว่าผู้สร้างเกมได้วางลิงก์ Google Apps Script แล้วหรือยัง
+        if (!GOOGLE_SHEET_WEBAPP_URL || GOOGLE_SHEET_WEBAPP_URL === 'https://script.google.com/macros/s/AKfycby1AnTJ8mVJZJkIvSFGXf6iKHWoJaMkbXAbxeFIU5xuOjJQK9UL7LfTSIwUVycu_0UneQ/exec') {
+          el.feedbackStatus.textContent = '⚠️ ยังไม่ได้เชื่อมต่อลิงก์ Google Apps Script (กรุณาใส่ URL ในตัวแปร GOOGLE_SHEET_WEBAPP_URL)';
+          el.feedbackStatus.classList.add('is-warning');
+          el.feedbackStatus.classList.remove('hidden');
+          showToast('กรุณาตั้งค่าลิงก์ Google Apps Script ก่อนใช้งาน', 'error');
+          return;
+        }
+
+        const totalScore = getTotalBestScore();
+        const cleared = Math.max(1, getClearedCount());
+        const avgStars = (getTotalBestStars() / cleared).toFixed(2);
+
+        const payload = {
+          name: state.playerName || 'ผู้เล่น',
+          totalScore: totalScore,
+          avgStars: avgStars,
+          stars: state.selectedFeedbackStars,
+          comment: comment
+        };
+
+        state.isSubmittingFeedback = true;
+        el.btnSubmitFeedback.disabled = true;
+        el.btnSubmitFeedback.textContent = '⏳ กำลังส่ง...';
+        el.feedbackStatus.classList.add('hidden');
+        el.feedbackStatus.classList.remove('is-warning');
+
+        try {
+          // ใช้ mode: 'no-cors' และ text/plain เพื่อให้ส่งถึง Google Apps Script ได้ทุกเบราว์เซอร์โดยไม่ติด CORS
+          await fetch(GOOGLE_SHEET_WEBAPP_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: {
+              'Content-Type': 'text/plain;charset=utf-8'
+            },
+            body: JSON.stringify(payload)
+          });
+
+          el.feedbackInput.value = '';
+          el.feedbackStatus.textContent = '✅ ส่งความคิดเห็นถึงผู้สร้างเกมเรียบร้อยแล้ว ขอบคุณสำหรับคำแนะนำครับ!';
+          el.feedbackStatus.classList.remove('hidden');
+          SoundFX.correct();
+          showToast('ส่งความคิดเห็นเรียบร้อยแล้ว!', 'success');
+        } catch (err) {
+          SoundFX.wrong();
+          el.feedbackStatus.textContent = '❌ ไม่สามารถส่งความคิดเห็นได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
+          el.feedbackStatus.classList.add('is-warning');
+          el.feedbackStatus.classList.remove('hidden');
+          showToast('ส่งข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง', 'error');
+        } finally {
+          state.isSubmittingFeedback = false;
+          el.btnSubmitFeedback.disabled = false;
+          el.btnSubmitFeedback.textContent = '📨 ส่งความคิดเห็น';
+        }
+      }
+
+      /* =======================================================================
+         11. เอฟเฟกต์พลุเฉลิมฉลอง (เคารพ prefers-reduced-motion)
+      ======================================================================= */
+      let confettiParticles = [];
+      let confettiRAF = null;
+
+      function resizeCanvas() {
+        el.confettiCanvas.width = window.innerWidth;
+        el.confettiCanvas.height = window.innerHeight;
+      }
+
+      function launchConfetti() {
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          return;
+        }
+        resizeCanvas();
+        const colors = ['#ffd84d', '#6ee7ff', '#3ddc84', '#ff6b8a', '#e9fff3'];
+        confettiParticles = [];
+
+        for (let i = 0; i < 75; i++) {
+          confettiParticles.push({
+            x: window.innerWidth * 0.5 + (Math.random() - 0.5) * 140,
+            y: window.innerHeight * 0.42,
+            vx: (Math.random() - 0.5) * 13,
+            vy: -Math.random() * 11 - 4,
+            size: Math.random() * 6 + 5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            rot: Math.random() * 360,
+            vRot: (Math.random() - 0.5) * 14,
+            life: 1
+          });
+        }
+
+        if (confettiRAF) cancelAnimationFrame(confettiRAF);
+        animateConfetti();
+      }
+
+      function animateConfetti() {
+        const ctx = el.confettiCanvas.getContext('2d');
+        ctx.clearRect(0, 0, el.confettiCanvas.width, el.confettiCanvas.height);
+
+        let hasAlive = false;
+        confettiParticles.forEach((p) => {
+          if (p.life <= 0) return;
+          hasAlive = true;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.34;
+          p.rot += p.vRot;
+          p.life -= 0.015;
+
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+          ctx.restore();
+        });
+
+        if (hasAlive) {
+          confettiRAF = requestAnimationFrame(animateConfetti);
+        } else {
+          ctx.clearRect(0, 0, el.confettiCanvas.width, el.confettiCanvas.height);
+        }
+      }
+
+      /* =======================================================================
+         12. เชื่อม Event Listeners ทั้งหมด (ทุกปุ่มใช้งานได้จริง 100%)
+      ======================================================================= */
+      el.playerNameInput.addEventListener('input', () => {
+        if (el.playerNameInput.value.trim()) {
+          el.nameError.textContent = '';
+        }
+      });
+
+      el.btnStartPlay.addEventListener('click', () => {
+        if (!validateAndSavePlayerName()) return;
+        SoundFX.init();
+        SoundFX.tap();
+        const targetIdx = Math.min(LEVELS.length - 1, state.unlockedLevel - 1);
+        startLevel(targetIdx);
+      });
+
+      el.btnOpenSummaryHome.addEventListener('click', () => {
+        if (!validateAndSavePlayerName()) return;
+        SoundFX.tap();
+        showScreen('summary');
+      });
+
+      el.btnHome.addEventListener('click', () => {
+        SoundFX.tap();
+        el.modalClear.classList.add('hidden');
+        showScreen('home');
+      });
+
+      // ปุ่ม ? แสดงคำใบ้เพิ่มเติม (ฟรี)
+      el.btnExtraClue.addEventListener('click', () => {
+        if (state.isLocked) return;
+        SoundFX.hint();
+        el.extraClueBox.classList.remove('hidden');
+        showToast('เปิดคำใบ้เพิ่มเติมให้แล้ว (ฟรี ไม่หักคะแนน)', 'info');
+      });
+
+      el.btnAutoPlace.addEventListener('click', handleAutoPlaceHint);
+      el.btnReset.addEventListener('click', () => {
+        if (state.isLocked) return;
+        clearAnswerSlots(true);
+      });
+
+      el.btnNextLevel.addEventListener('click', handleNextLevel);
+
+      // ดาวฟีดแบ็ก 1-5
+      el.feedbackStarRow.addEventListener('click', (e) => {
+        const btn = e.target.closest('.star-rate-btn');
+        if (!btn) return;
+        state.selectedFeedbackStars = Number(btn.dataset.star) || 5;
+        SoundFX.tap();
+        updateFeedbackStarUI();
+      });
+
+      el.btnSubmitFeedback.addEventListener('click', handleSubmitFeedback);
+
+      el.btnPlayAgain.addEventListener('click', () => {
+        SoundFX.tap();
+        startLevel(0);
+      });
+
+      el.btnSummaryHome.addEventListener('click', () => {
+        SoundFX.tap();
+        showScreen('home');
+      });
+
+      // รองรับปุ่ม Backspace เพื่อลบตัวอักษรล่าสุด และ Enter เพื่อไปด่านถัดไปเมื่อเปิด Modal
+      window.addEventListener('keydown', (e) => {
+        if (!el.modalClear.classList.contains('hidden')) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            handleNextLevel();
+          }
+          return;
+        }
+        if (!el.screenGame.classList.contains('hidden') && e.key === 'Backspace' && !state.isLocked) {
+          if (state.selectedTileIds.length > 0) {
+            e.preventDefault();
+            handleSlotRemove(state.selectedTileIds.length - 1);
+          }
+        }
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // เริ่มต้นแสดงหน้าหลักพร้อมแผนที่ด่าน
+      resizeCanvas();
+      showScreen('home');
+    })();
+  </script>
+</body>
+</html>
